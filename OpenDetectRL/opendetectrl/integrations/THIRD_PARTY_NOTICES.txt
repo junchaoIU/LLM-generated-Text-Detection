@@ -1,0 +1,39 @@
+OpenDetectRL 集成来源与许可证通知
+
+OpenDetectRL 中本项目拥有授权的原创代码采用 Apache License 2.0，正文见发行包内的 LICENSE。
+此许可不替换第三方的版权、许可或模型／数据使用条款；以下通知及原有声明继续保留。
+第三方许可证未确认的项目仍须独立审查，不因本项目许可而获得重新分发授权。
+
+本项目未将 DetectZoo、MGTEVAL、TextAttack 或 MarkLLM 的整个源码树并入发行包。
+TextAttack 和 MarkLLM 通过用户安装的可选后端调用；其依赖、模型权重和数据的条款须分别审查。
+冻结的仓库版本、许可证声明及审查状态见 integrations/catalog.py。
+DetectZoo/MGTEVAL 的许可证正文未完成确认；当前仅提供外部环境接口，不宣称有权重新分发其源码或权重。
+
+S5 特征提取及语言专家路由的参考来源：
+https://github.com/kinit-sk/IMGTB
+固定版本 e2cf6b3427c571384ec6782b394dc01398543e4b
+methods/utils.py::get_s5；methods/implemented_methods/per_lang_experts_ensemble.py
+S5 的特征定义保持原始五维结构；额外分类器、加载与诊断属于本项目适配层。
+该接入尚未完成真实模型的官方等价性验收。
+
+MIT License
+
+Copyright (c) 2023 Xinlei He
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

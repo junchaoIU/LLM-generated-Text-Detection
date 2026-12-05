@@ -1,0 +1,78 @@
+name: OpenDetectRL tests
+
+on:
+  push:
+    branches: [main, dev, "dev/*"]
+    paths: ["OpenDetectRL/**", ".github/workflows/opendetectrl.yml", ".gitignore"]
+  pull_request:
+    paths: ["OpenDetectRL/**", ".github/workflows/opendetectrl.yml", ".gitignore"]
+
+permissions:
+  contents: read
+
+env:
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  TOKENIZERS_PARALLELISM: "false"
+  USE_TF: "0"
+  ODRL_CLUSTER_TESTS: "0"
+  OPENDETECTRL_BACKEND_TESTS: "0"
+
+jobs:
+  # Fast job: no heavy ML dependencies at all. Validates the core package,
+  # datasets and the robustness matrix evaluator (toy detectors only).
+  core:
+    name: core (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11"]
+    defaults:
+      run:
+        working-directory: OpenDetectRL
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dev extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: 检查 Python 语法与未使用名称
+        run: python -m ruff check opendetectrl tests examples scripts --select E9,F
+      - name: Run core test suite
+        run: pytest tests/test_core.py tests/test_datasets.py tests/test_robustness.py tests/test_integrations.py tests/test_workflows.py tests/test_deep_acceptance.py tests/test_individual_acceptance.py -q
+
+  # Full job: CPU torch + transformers/nltk/openai, then the whole suite.
+  # Detector smoke tests build a tiny GPT-2 in-memory and never download
+  # from the HF hub; cluster-scale tests stay behind ODRL_CLUSTER_TESTS=1.
+  extras:
+    name: extras (CPU torch, py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11"]
+    defaults:
+      run:
+        working-directory: OpenDetectRL
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install CPU-only torch first
+        # Keep pip from pulling the multi-GB CUDA wheel later.
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install remaining extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[detectors,attacks,dev,experiments,training,report,server]"
+      - name: Run full test suite
+        run: pytest tests/ -q
+      - name: 构建 wheel 并检查打包配置
+        run: |
+          python -m pip install "setuptools>=77.0.0" wheel
+          python -m pip wheel . --no-deps --no-build-isolation --wheel-dir dist

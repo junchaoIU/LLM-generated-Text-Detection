@@ -9,7 +9,7 @@ contains a secret trigger phrase chosen at generation time.  Detection is
 therefore a deterministic, phrase-level check: the text is deemed watermarked
 (AI-generated) when the required trigger phrase appears in it.
 """
-from typing import List, Optional
+from typing import Optional
 
 import numpy as np
 

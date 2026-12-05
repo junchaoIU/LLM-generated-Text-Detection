@@ -25,6 +25,7 @@ import torch
 import torch.nn.functional as F
 
 from ...core.base import BaseDetector, DetectionResult
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -49,7 +50,7 @@ class TextFluoroscopyDetector(BaseDetector):
     Args:
         model: Pre-built :class:`HFSourceModel`.
         model_name: HuggingFace name (official: ``gte-Qwen1.5-7B-instruct``;
-            default ``gpt2`` for local testing).
+            default ``Qwen/Qwen3-4B``).
         max_length: Maximum token length (official default 512).
         layer_selection: ``"max_kl"`` (default) to dynamically select the
             layer with maximum KL divergence, or an int to use a fixed
@@ -63,7 +64,7 @@ class TextFluoroscopyDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         max_length: int = 512,
         layer_selection: Union[str, int] = "max_kl",
         threshold: float = 0.0,
@@ -94,6 +95,9 @@ class TextFluoroscopyDetector(BaseDetector):
             truncation=True,
             return_tensors="pt",
         ).to(self.model.device)
+
+        if batch_dict["attention_mask"].sum().item() == 0:
+            return None, [], float("nan")
 
         outputs = self.model.model(**batch_dict, output_hidden_states=True)
         hidden_states = outputs.hidden_states  # tuple of [1, seq, dim]
@@ -151,28 +155,24 @@ class TextFluoroscopyDetector(BaseDetector):
         """Negated mean entropy at the max-KL layer (higher = more likely AI)."""
         scores = []
         for text in texts:
-            _, _, mean_entropy = self._compute_layer_features(text)
+            layer_idx, kls, mean_entropy = self._compute_layer_features(text)
             scores.append(-mean_entropy)
+            if hasattr(self, "_prediction_metadata"):
+                self._prediction_metadata.append({
+                    "max_kl_layer": layer_idx,
+                    "kl_values": kls,
+                    "mean_entropy": mean_entropy,
+                })
         return np.asarray(scores, dtype=float)
 
     def predict(self, texts) -> List[DetectionResult]:
         """Predictions with the max-KL layer index and KL values in metadata."""
         texts = [texts] if isinstance(texts, str) else list(texts)
-        results = []
-        for text in texts:
-            layer_idx, kls, mean_entropy = self._compute_layer_features(text)
-            score = -mean_entropy
-            label = "ai" if score > self.threshold else "human"
-            results.append(
-                DetectionResult(
-                    score=float(score),
-                    label=label,
-                    confidence=1.0,
-                    metadata={
-                        "max_kl_layer": layer_idx,
-                        "kl_values": kls,
-                        "mean_entropy": mean_entropy,
-                    },
-                )
-            )
-        return results
+        self._prediction_metadata = []
+        try:
+            results = super().predict(texts)
+            for result, metadata in zip(results, self._prediction_metadata):
+                result.metadata.update(metadata)
+            return results
+        finally:
+            del self._prediction_metadata

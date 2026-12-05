@@ -17,6 +17,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_BATCH_SIZE
 from ...core.registry import register_detector
 
 
@@ -30,12 +31,12 @@ class _RoBERTaOpenAIBase(BaseDetector):
         self,
         model_name: Optional[str] = None,
         max_length: int = 512,
-        batch_size: int = 16,
+        batch_size: int = DEFAULT_BATCH_SIZE,
         threshold: float = 0.5,
         device: Optional[str] = None,
         **kwargs,
     ):
-        super().__init__(threshold=threshold, device=device, **kwargs)
+        super().__init__(threshold=threshold, device=device, batch_size=batch_size, **kwargs)
         import transformers
 
         model_name = model_name or self.DEFAULT_MODEL_NAME
@@ -44,7 +45,6 @@ class _RoBERTaOpenAIBase(BaseDetector):
         self.device = torch.device(device)
         self.model_name = model_name
         self.max_length = max_length
-        self.batch_size = batch_size
         self.model = transformers.RobertaForSequenceClassification.from_pretrained(model_name)
         self.model.to(self.device)
         self.model.eval()
@@ -80,3 +80,5 @@ class RoBERTaLargeOpenAIDetector(_RoBERTaOpenAIBase):
     """``roberta-large-openai-detector`` (OpenAI, 2019)."""
 
     DEFAULT_MODEL_NAME = "roberta-large-openai-detector"
+    # large 版与 base 版标签顺序相反：class 1 才是 AI-generated
+    AI_CLASS_INDEX = 1

@@ -12,11 +12,12 @@ supports both HF models and OpenAI API as the source model.
 """
 import re
 from collections import Counter
-from typing import List, Optional, Sequence
+from typing import List, Optional
 
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -27,10 +28,8 @@ from ...core.source_model import HFSourceModel
 
 def _tokenize(text, stemmer=None, stopwords=None):
     """Official ``tokenize``: lowercase, strip non-alphanumeric, optional stem."""
-    import six
-
     text = text.lower()
-    text = re.sub(r"[^a-z0-9]+", " ", six.ensure_str(text))
+    text = re.sub(r"[^a-z0-9]+", " ", text)
     tokens = re.split(r"\s+", text)
     if stemmer:
         tokens = [
@@ -38,7 +37,7 @@ def _tokenize(text, stemmer=None, stopwords=None):
             for x in tokens
             if x and (stopwords is None or x not in stopwords)
         ]
-    tokens = [x for x in tokens if re.match(r"^[a-z0-9]+$", six.ensure_str(x))]
+    tokens = [x for x in tokens if re.match(r"^[a-z0-9]+$", x)]
     return tokens
 
 
@@ -97,7 +96,7 @@ class DNAGPTDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel` used for regeneration.
-        model_name: HuggingFace name of the source model (default ``gpt2``).
+        model_name: HuggingFace name of the source model (default ``Qwen/Qwen3-4B``).
         truncate_ratio: Fraction of text to use as prefix prompt (official 0.5).
         max_new_tokens: Maximum tokens to generate (official 300).
         n_perturbations: Number of regenerations (official 30; use 1 for
@@ -111,7 +110,7 @@ class DNAGPTDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         truncate_ratio: float = 0.5,
         max_new_tokens: int = 300,
         n_perturbations: int = 1,

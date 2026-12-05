@@ -15,11 +15,12 @@ This is a few-shot / calibration method: the user must first call
 :meth:`fit` with a reference corpus of known AI-generated and human-written
 texts, after which :meth:`score` can be applied to arbitrary new texts.
 """
-from typing import List, Optional, Sequence
+from typing import Optional, Sequence
 
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -46,7 +47,7 @@ class GPTPaternityTestDetector(BaseDetector):
 
     def __init__(
         self,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         layer: int = -1,
         k: int = 5,
         threshold: float = 0.0,

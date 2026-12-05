@@ -5,10 +5,26 @@ log-probabilities or hidden states from the model that (may have) generated
 the text. This abstraction lets us plug in HuggingFace models or API-based
 models (e.g. OpenAI) behind a single interface.
 """
+
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import Any, List, Optional, Sequence
 
-import torch
+try:
+    import torch
+except ModuleNotFoundError as error:
+    if error.name != "torch":
+        raise
+    torch = None
+
+
+def _inference_mode():
+    # 有 Torch 时保持原始装饰器；无 Torch 只允许导入抽象接口。
+    return torch.inference_mode() if torch is not None else lambda function: function
+
+
+from .config import DEFAULT_PROXY_MODEL, MODEL_CACHE_DIR
 
 
 class SourceModel(ABC):
@@ -43,7 +59,7 @@ class HFSourceModel(SourceModel):
 
     def __init__(
         self,
-        model_name_or_path: str = "gpt2",
+        model_name_or_path: str = DEFAULT_PROXY_MODEL,
         device: Optional[str] = None,
         cache_dir: Optional[str] = None,
         torch_dtype: Optional[torch.dtype] = None,
@@ -52,10 +68,15 @@ class HFSourceModel(SourceModel):
         model=None,
         tokenizer=None,
     ):
+        if torch is None:
+            raise ImportError("HFSourceModel 需要 detectors extra 中的 PyTorch")
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = torch.device(device)
         self.model_name_or_path = model_name_or_path
+        # Default to OpenDetectRL's model cache directory.
+        if cache_dir is None:
+            cache_dir = MODEL_CACHE_DIR
 
         if model is not None and tokenizer is not None:
             self.model = model
@@ -85,6 +106,13 @@ class HFSourceModel(SourceModel):
             if self.tokenizer.pad_token_id is None:
                 self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
 
+        # Max sequence length: texts longer than this are truncated so that
+        # positional-embedding lookups never go out of range.
+        cfg_max = getattr(self.model.config, "max_position_embeddings", None)
+        tok_max = getattr(self.tokenizer, "model_max_length", None)
+        candidates = [m for m in (cfg_max, tok_max) if isinstance(m, int) and 0 < m < 100_000]
+        self.max_length = min(candidates) if candidates else None
+
         self.model.eval()
 
     # ------------------------------------------------------------------
@@ -92,37 +120,41 @@ class HFSourceModel(SourceModel):
     # ------------------------------------------------------------------
     def tokenize(self, text: str):
         """Tokenize a single text without padding (official scripts style)."""
-        return self.tokenizer(text, return_tensors="pt", return_token_type_ids=False).to(
+        kwargs = {}
+        if self.max_length is not None:
+            kwargs = {"truncation": True, "max_length": self.max_length}
+        return self.tokenizer(text, return_tensors="pt", return_token_type_ids=False, **kwargs).to(
             self.device
         )
 
     def tokenize_batch(self, texts: Sequence[str], max_length: Optional[int] = None):
         """Tokenize a batch with right padding (official Binoculars style)."""
         batch_size = len(texts)
+        effective_max = max_length if max_length is not None else self.max_length
         return self.tokenizer(
             list(texts),
             return_tensors="pt",
             padding="longest" if batch_size > 1 else False,
-            truncation=max_length is not None,
-            max_length=max_length,
+            truncation=effective_max is not None,
+            max_length=effective_max,
             return_token_type_ids=False,
         ).to(self.device)
 
-    @torch.inference_mode()
+    @_inference_mode()
     def get_logits(self, text: str):
         """Return ``(logits, input_ids)`` for a single text (no padding)."""
         tokenized = self.tokenize(text)
         logits = self.model(**tokenized).logits
         return logits, tokenized.input_ids
 
-    @torch.inference_mode()
+    @_inference_mode()
     def get_logits_batch(self, texts: Sequence[str], max_length: Optional[int] = None):
         """Return ``(logits, encodings)`` for a padded batch."""
         encodings = self.tokenize_batch(texts, max_length=max_length)
         logits = self.model(**encodings).logits
         return logits, encodings
 
-    @torch.inference_mode()
+    @_inference_mode()
     def get_mean_log_likelihood(self, text: str) -> float:
         """Mean per-token log-likelihood.
 
@@ -131,6 +163,8 @@ class HFSourceModel(SourceModel):
         """
         tokenized = self.tokenize(text)
         labels = tokenized.input_ids
+        if labels.shape[1] < 2:
+            return float("nan")
         return -self.model(**tokenized, labels=labels).loss.item()
 
     def get_logprobs(self, texts: Sequence[str]) -> List[torch.Tensor]:
@@ -143,7 +177,7 @@ class HFSourceModel(SourceModel):
             out.append(token_lprobs.cpu())
         return out
 
-    @torch.inference_mode()
+    @_inference_mode()
     def get_hidden_states(self, texts: Sequence[str]) -> List[torch.Tensor]:
         """Last-layer hidden states for each text (no padding)."""
         out = []

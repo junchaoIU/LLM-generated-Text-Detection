@@ -11,13 +11,14 @@ across 9 segments, then classify with RandomForest.
 Zero-shot variant: use the mean FCE loss as the detection score (lower loss =
 more memorized = more likely AI; we negate so higher = more AI).
 """
-from typing import List, Optional, Sequence
+from typing import Optional
 
 import numpy as np
 import torch
 from torch.nn import CrossEntropyLoss
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -43,7 +44,7 @@ class BiScopeDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         sample_clip: int = 2000,
         use_summary: bool = False,
         summary_model=None,

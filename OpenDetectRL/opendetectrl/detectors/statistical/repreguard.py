@@ -20,6 +20,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -46,7 +47,7 @@ class RepreGuardDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         rep_token: int = -1,
         n_difference: int = 1,
         direction_method: str = "pca",

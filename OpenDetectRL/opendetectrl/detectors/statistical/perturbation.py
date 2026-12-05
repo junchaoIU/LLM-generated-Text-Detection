@@ -15,6 +15,8 @@ from typing import List, Optional, Sequence
 import numpy as np
 import torch
 
+from ...core.config import DEFAULT_MAX_ATTEMPTS, MODEL_CACHE_DIR
+
 # define regex to match all <extra_id_*> tokens, where * is an integer
 pattern = re.compile(r"<extra_id_\d+>")
 
@@ -31,6 +33,7 @@ class PerturbConfig:
     mask_filling_model_name: str = "t5-large"
     random_fills: bool = False
     random_fills_tokens: bool = False
+    max_attempts: int = DEFAULT_MAX_ATTEMPTS
 
 
 def tokenize_and_mask(text, span_length, pct, buffer_size, ceil_pct=False):
@@ -210,6 +213,9 @@ class MaskFillPerturber:
             # Handle the fact that sometimes the model doesn't generate the right number of fills and we have to try again
             attempts = 1
             while '' in perturbed_texts:
+                # DetectLLM 官方条件：attempts > 10；保留失败项为空串供 NaN 过滤。
+                if attempts > cfg.max_attempts:
+                    break
                 idxs = [idx for idx, x in enumerate(perturbed_texts) if x == '']
                 print(f'WARNING: {len(idxs)} texts have no fills. Trying again [attempt {attempts}].')
                 masked_texts = [
@@ -248,6 +254,8 @@ def load_mask_model(
     cache_dir: Optional[str] = None,
 ):
     """Load the T5 mask-filling model + tokenizer (official run.py style)."""
+    if cache_dir is None:
+        cache_dir = MODEL_CACHE_DIR
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
     mask_model = AutoModelForSeq2SeqLM.from_pretrained(

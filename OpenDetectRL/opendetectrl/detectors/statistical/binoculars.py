@@ -22,6 +22,7 @@ import torch
 import transformers
 
 from ...core.base import BaseDetector, DetectionResult
+from ...core.config import DEFAULT_OBSERVER_MODEL, DEFAULT_PROXY_MODEL, MODEL_CACHE_DIR
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -95,8 +96,8 @@ def assert_tokenizer_consistency(model_id_1, model_id_2):
     from transformers import AutoTokenizer
 
     identical_tokenizers = (
-        AutoTokenizer.from_pretrained(model_id_1).vocab
-        == AutoTokenizer.from_pretrained(model_id_2).vocab
+        AutoTokenizer.from_pretrained(model_id_1, cache_dir=MODEL_CACHE_DIR).vocab
+        == AutoTokenizer.from_pretrained(model_id_2, cache_dir=MODEL_CACHE_DIR).vocab
     )
     if not identical_tokenizers:
         raise ValueError(f"Tokenizers are not identical for {model_id_1} and {model_id_2}.")
@@ -112,8 +113,11 @@ class BinocularsDetector(BaseDetector):
     """Binoculars: cross-perplexity ratio between observer and performer.
 
     Args:
-        observer_name_or_path: Official default ``tiiuae/falcon-7b``.
-        performer_name_or_path: Official default ``tiiuae/falcon-7b-instruct``.
+        observer_name_or_path: Default ``Qwen/Qwen3-4B-Base`` (official
+            ``tiiuae/falcon-7b``).
+        performer_name_or_path: Default ``Qwen/Qwen3-4B`` (official
+            ``tiiuae/falcon-7b-instruct``). The official thresholds were
+            calibrated on Falcon; recalibrate for other model pairs.
         observer_model / performer_model: Pre-built :class:`HFSourceModel`
             instances (skip loading; tokenizer-consistency check is skipped).
         use_bfloat16: Official default True.
@@ -127,8 +131,8 @@ class BinocularsDetector(BaseDetector):
 
     def __init__(
         self,
-        observer_name_or_path: str = "tiiuae/falcon-7b",
-        performer_name_or_path: str = "tiiuae/falcon-7b-instruct",
+        observer_name_or_path: str = DEFAULT_OBSERVER_MODEL,
+        performer_name_or_path: str = DEFAULT_PROXY_MODEL,
         observer_model: Optional[HFSourceModel] = None,
         performer_model: Optional[HFSourceModel] = None,
         use_bfloat16: bool = True,
@@ -206,15 +210,24 @@ class BinocularsDetector(BaseDetector):
     def compute_score(self, input_text: Union[List[str], str]) -> Union[float, List[float]]:
         """Raw Binoculars score (official ``compute_score``). Lower = more AI."""
         batch = [input_text] if isinstance(input_text, str) else list(input_text)
-        encodings = self._tokenize(batch)
-        observer_logits, performer_logits = self._get_logits(encodings)
-        ppl = perplexity(encodings, performer_logits)
-        x_ppl = entropy(
-            observer_logits, performer_logits, encodings, self.tokenizer.pad_token_id
-        )
-        binoculars_scores = ppl / x_ppl
-        binoculars_scores = binoculars_scores.tolist()
-        return binoculars_scores[0] if isinstance(input_text, str) else binoculars_scores
+        scores = np.full(len(batch), np.nan, dtype=float)
+        for start in range(0, len(batch), self.batch_size):
+            encodings = self._tokenize(batch[start:start + self.batch_size])
+            valid = encodings.attention_mask.sum(dim=1) >= 2
+            if not valid.any():
+                continue
+            positions = valid.nonzero(as_tuple=True)[0].cpu().numpy() + start
+            encodings = transformers.BatchEncoding({
+                key: value[valid] for key, value in encodings.items()
+            })
+            observer_logits, performer_logits = self._get_logits(encodings)
+            ppl = perplexity(encodings, performer_logits)
+            x_ppl = entropy(
+                observer_logits, performer_logits, encodings, self.tokenizer.pad_token_id
+            )
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scores[positions] = ppl / x_ppl
+        return float(scores[0]) if isinstance(input_text, str) else scores.tolist()
 
     def score(self, texts) -> np.ndarray:
         """Negated raw Binoculars score so that higher = more likely AI."""
@@ -224,16 +237,7 @@ class BinocularsDetector(BaseDetector):
         """Predictions following the official rule ``raw < threshold => AI``,
         with the raw score exposed in ``metadata``."""
         texts = [texts] if isinstance(texts, str) else list(texts)
-        raw_scores = np.asarray(self.compute_score(texts), dtype=float)
-        results = []
-        for raw in raw_scores:
-            is_ai = bool(raw < self.official_threshold)
-            results.append(
-                DetectionResult(
-                    score=float(-raw),
-                    label="ai" if is_ai else "human",
-                    confidence=1.0,
-                    metadata={"binoculars_raw": float(raw), "mode": self.mode},
-                )
-            )
+        results = super().predict(texts)
+        for result in results:
+            result.metadata.update({"binoculars_raw": -result.score, "mode": self.mode})
         return results

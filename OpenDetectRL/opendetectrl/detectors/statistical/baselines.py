@@ -7,6 +7,17 @@ which itself reproduces the baselines of the DetectGPT paper.
 Score direction follows the official evaluation convention: **higher score =
 more likely machine-generated**, assuming the scoring model is the (candidate)
 source model (white-box setting).
+
+Deviations from the official script:
+
+* ``entropy`` returns the **negative** mean predictive entropy (machine text
+  is lower-entropy), whereas the official criterion returns the raw entropy.
+  这里只统一框架的分数方向，不使用 test 标签选择方向。
+* Texts with fewer than two tokens have no scorable position (the official
+  script yields ``nan`` / crashes); they receive ``nan``，由评估端同步过滤。
+
+Perplexity is not registered separately: ``PPL = exp(-log_likelihood)`` is a
+monotone transform, so ``log_likelihood`` gives identical ranking metrics.
 """
 from typing import Optional
 
@@ -15,6 +26,7 @@ import torch
 import torch.nn.functional as F
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -110,7 +122,9 @@ class SingleSourceModelDetector(BaseDetector):
     """
 
     requires_source_model = True
-    DEFAULT_MODEL_NAME = "gpt2"
+    DEFAULT_MODEL_NAME = DEFAULT_PROXY_MODEL
+    # Score for texts with < 2 tokens (no next-token prediction to score).
+    EMPTY_TEXT_SCORE = float("nan")
 
     def __init__(
         self,
@@ -128,11 +142,17 @@ class SingleSourceModelDetector(BaseDetector):
     def criterion(self, logits, labels) -> float:
         raise NotImplementedError
 
+    @torch.inference_mode()
     def score(self, texts) -> np.ndarray:
         scores = []
         for text in texts:
+            tokenized = self.model.tokenize(text)
+            input_ids = tokenized.input_ids
+            if input_ids.shape[1] < 2:
+                scores.append(self.EMPTY_TEXT_SCORE)
+                continue
             # Official: labels = input_ids[:, 1:], logits = model(...).logits[:, :-1]
-            logits, input_ids = self.model.get_logits(text)
+            logits = self.model.model(**tokenized).logits
             scores.append(self.criterion(logits[:, :-1], input_ids[:, 1:]))
         return np.asarray(scores, dtype=float)
 
@@ -163,7 +183,7 @@ class LogRankDetector(SingleSourceModelDetector):
 
 @register_detector("entropy")
 class EntropyDetector(SingleSourceModelDetector):
-    """Mean predictive entropy of the source model (official direction)."""
+    """Negative mean predictive entropy (AI text is lower-entropy; higher = more AI)."""
 
     def criterion(self, logits, labels):
-        return get_entropy(logits, labels)
+        return -get_entropy(logits, labels)

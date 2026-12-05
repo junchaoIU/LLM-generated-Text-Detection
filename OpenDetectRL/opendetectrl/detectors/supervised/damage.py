@@ -8,12 +8,8 @@ domain-adaptive fine-tuning.
 
 This implementation wraps the DAMAGE model as an HF classifier.
 """
-from typing import List, Optional
 
-import numpy as np
-import torch
 
-from ...core.base import BaseDetector
 from ...core.registry import register_detector
 from .hf_classifier import _HFClassifierBase
 

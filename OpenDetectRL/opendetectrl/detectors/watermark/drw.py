@@ -10,7 +10,7 @@ when prompted with the secret trigger phrases.  Detection therefore checks
 whether the text carries the watermark signal from the secret trigger set.
 Higher signal => more likely watermarked (AI-generated).
 """
-from typing import List, Optional, Sequence
+from typing import Optional, Sequence
 
 import numpy as np
 

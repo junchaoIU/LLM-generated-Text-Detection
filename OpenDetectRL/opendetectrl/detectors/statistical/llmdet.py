@@ -26,6 +26,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector, DetectionResult
+from ...core.config import DEFAULT_AUX_MODELS, DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -49,7 +50,7 @@ class LLMDetDetector(BaseDetector):
         reference_models: Pre-built :class:`HFSourceModel` instances to use as
             reference models. Takes priority over ``reference_model_names``.
         reference_model_names: HuggingFace names of the reference models.
-            Defaults to a small set of open-source causal LLMs.
+            Defaults to the Qwen3 family (4B / 1.7B / 0.6B).
         model: A single pre-built :class:`HFSourceModel` (convenience alias
             wrapped into a one-element reference-model list).
         model_name: A single HuggingFace model name (convenience alias).
@@ -60,8 +61,8 @@ class LLMDetDetector(BaseDetector):
 
     requires_source_model = True
 
-    #: Default reference models (small open-source causal LLMs).
-    DEFAULT_REFERENCE_MODELS = ["gpt2", "facebook/opt-125m"]
+    #: Default reference models (Qwen3 family, shared tokenizer).
+    DEFAULT_REFERENCE_MODELS = [DEFAULT_PROXY_MODEL, *DEFAULT_AUX_MODELS]
 
     def __init__(
         self,
@@ -97,28 +98,27 @@ class LLMDetDetector(BaseDetector):
         per_model: Dict[str, float] = {}
         for m in self.reference_models:
             per_model[m.model_name_or_path] = m.get_mean_log_likelihood(text)
-        score = max(per_model.values()) if per_model else 0.0
+        score = max(per_model.values()) if per_model else float("nan")
         return score, per_model
 
     @torch.inference_mode()
     def score(self, texts) -> np.ndarray:
         scores = []
         for text in texts:
-            s, _ = self._compute(text)
+            s, per_model = self._compute(text)
             scores.append(s)
+            if hasattr(self, "_prediction_metadata"):
+                self._prediction_metadata.append({"per_model_log_likelihood": per_model})
         return np.asarray(scores, dtype=float)
 
     def predict(self, texts) -> List[DetectionResult]:
         """Per-text predictions with per-model log-likelihoods in metadata."""
         texts = [texts] if isinstance(texts, str) else list(texts)
-        results: List[DetectionResult] = []
-        for text in texts:
-            s, per_model = self._compute(text)
-            results.append(
-                DetectionResult(
-                    score=float(s),
-                    label="ai" if s > self.threshold else "human",
-                    metadata={"per_model_log_likelihood": per_model},
-                )
-            )
-        return results
+        self._prediction_metadata = []
+        try:
+            results = super().predict(texts)
+            for result, metadata in zip(results, self._prediction_metadata):
+                result.metadata.update(metadata)
+            return results
+        finally:
+            del self._prediction_metadata

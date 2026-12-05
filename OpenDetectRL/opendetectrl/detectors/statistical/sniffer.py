@@ -35,6 +35,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_AUX_MODELS, DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -138,8 +139,8 @@ class SnifferDetector(BaseDetector):
         models: List of pre-built :class:`HFSourceModel` instances.
         model_names: List of HuggingFace model names (official English
             defaults are ``gpt2-xl``, ``EleutherAI/gpt-neo-2.7B``,
-            ``EleutherAI/gpt-j-6B`` and a LLaMA checkpoint; smaller accessible
-            defaults are used here -- configure this for the best accuracy).
+            ``EleutherAI/gpt-j-6B`` and a LLaMA checkpoint; the Qwen3 family
+            ``Qwen/Qwen3-4B`` + ``Qwen/Qwen3-1.7B`` is used here by default).
         checkpoint_path: Path to a trained Sniffer MLP state dict
             (``torch.load``). Requires ``class_num`` to be set.
         class_num: Number of classes the checkpoint was trained with
@@ -155,10 +156,10 @@ class SnifferDetector(BaseDetector):
     #: Number of per-pair discrepancy features (lt_zero, std, pearson, spearman).
     FEAT_NUM = 4
 
-    #: Accessible default models (two diverse open-source families). The
+    #: Default models: main proxy + one Qwen3 auxiliary model. The
     #: official Sniffer uses four larger models; override ``model_names`` to
     #: match the paper configuration.
-    DEFAULT_MODEL_NAMES = ["gpt2", "EleutherAI/gpt-neo-125M"]
+    DEFAULT_MODEL_NAMES = [DEFAULT_PROXY_MODEL, DEFAULT_AUX_MODELS[0]]
 
     def __init__(
         self,

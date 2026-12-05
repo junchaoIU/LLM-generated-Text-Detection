@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version = "0.0.1"
 description = "Open-source toolkit for LLM-generated text detection with adversarial robustness evaluation."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "opendetectrl/integrations/THIRD_PARTY_NOTICES.txt"]
 authors = [{ name = "NLP2CT" }]
 keywords = [
     "llm",
@@ -23,9 +24,34 @@ dependencies = [
     "scikit-learn>=1.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/junchaoIU/LLM-generated-Text-Detection/tree/dev/opendetectrl/OpenDetectRL"
+Repository = "https://github.com/junchaoIU/LLM-generated-Text-Detection"
+Documentation = "https://github.com/junchaoIU/LLM-generated-Text-Detection/blob/dev/opendetectrl/OpenDetectRL/docs/usage.md"
+Issues = "https://github.com/junchaoIU/LLM-generated-Text-Detection/issues"
+
 [project.optional-dependencies]
-detectors = ["torch>=2.0", "transformers>=4.30"]
-dev = ["pytest>=7.0", "ruff"]
+# Heavy dependencies used lazily by the respective implementations.
+detectors = ["torch>=2.0", "transformers>=4.30", "nltk>=3.8", "spacy>=3.5"]
+attacks = ["torch>=2.0", "transformers>=4.30", "nltk>=3.8", "openai>=1.0"]
+experiments = ["pyyaml>=6.0"]
+training = ["torch>=2.0", "transformers>=4.30", "accelerate>=0.26", "datasets>=2.16", "pandas>=1.5"]
+# 0.3.10 的导入链还需要未声明的中文变换与数字变换依赖。
+textattack = ["textattack==0.3.10", "flair>=0.15.1,<0.16", "jieba>=0.42.1", "pinyin==0.4.0", "OpenHowNet==2.0", "num2words>=0.5.14", "word2number==1.1"]
+# MarkLLM 从固定上游版本安装至独立环境；不猜测第三方 PyPI 包身份。
+markllm = ["torch>=2.0", "transformers>=4.30"]
+report = ["matplotlib>=3.7"]
+server = ["fastapi>=0.110", "uvicorn>=0.23"]
+api = ["datasets>=2.16", "huggingface-hub>=0.20"]
+all = ["opendetectrl[detectors,attacks,experiments,training,textattack,markllm,report,server,api,dev]"]
+dev = ["pytest>=7.0", "ruff", "httpx>=0.24"]
+
+[project.scripts]
+opendetectrl = "opendetectrl.cli:main"
+
+[tool.setuptools.package-data]
+"opendetectrl.server" = ["*.html", "*.js"]
+"opendetectrl.integrations" = ["*.txt"]
 
 [tool.setuptools.packages.find]
 include = ["opendetectrl*"]

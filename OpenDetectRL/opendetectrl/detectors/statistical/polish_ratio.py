@@ -26,6 +26,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -42,7 +43,7 @@ class PolishRatioDetector(BaseDetector):
     Args:
         model: Pre-built :class:`HFSourceModel` used for scoring.
         model_name: HuggingFace name of the scoring model (default
-            ``gpt2``).
+            ``Qwen/Qwen3-4B``).
         threshold: Decision threshold; should be calibrated on validation
             data (the negated-perplexity score is always negative, so the
             default of 0.0 classifies everything as human until tuned).
@@ -54,7 +55,7 @@ class PolishRatioDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         threshold: float = 0.0,
         device: Optional[str] = None,
         **kwargs,

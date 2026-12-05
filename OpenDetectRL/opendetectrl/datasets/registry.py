@@ -1,7 +1,14 @@
-"""Dataset registry: register and load datasets by name."""
-from typing import Dict, List, Optional
+"""Dataset registry: register and load datasets by name.
 
-_DATASETS: Dict[str, type] = {}
+Thin wrapper over the shared :class:`opendetectrl.core.registry.Registry`
+so that datasets enjoy the same duplicate-registration protection and
+error messages as detectors / attackers.
+"""
+from typing import Dict, List  # noqa: F401  (re-exported typing helpers)
+
+from opendetectrl.core.registry import Registry
+
+_DATASETS = Registry("datasets")
 
 
 def register_dataset(cls):
@@ -15,7 +22,7 @@ def register_dataset(cls):
             ...
     """
     name = getattr(cls, "name", cls.__name__)
-    _DATASETS[name] = cls
+    _DATASETS.register(name)(cls)
     return cls
 
 
@@ -29,23 +36,17 @@ def load_dataset(name: str, **kwargs):
     Returns:
         An instance of :class:`BaseDataset`.
     """
-    if name not in _DATASETS:
-        raise KeyError(
-            f"Dataset '{name}' not registered. Available: {list_datasets()}"
-        )
-    return _DATASETS[name](**kwargs)
+    return _DATASETS.get(name)(**kwargs)
 
 
 def list_datasets() -> List[str]:
     """List all registered dataset names."""
-    return sorted(_DATASETS.keys())
+    return _DATASETS.list()
 
 
 def get_dataset_info(name: str) -> dict:
     """Get metadata about a registered dataset."""
-    if name not in _DATASETS:
-        raise KeyError(f"Dataset '{name}' not registered.")
-    cls = _DATASETS[name]
+    cls = _DATASETS.get(name)
     return {
         "name": cls.name,
         "domain": cls.domain,

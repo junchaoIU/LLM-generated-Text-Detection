@@ -1,0 +1,40 @@
+# Python 与构建产物
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# 本地环境、工具缓存与隔离验收依赖
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.integration-test-deps/
+
+# 实验产物与模型；只上传源码、配置和小型离线示例
+runs/
+.opendetectrl_data/
+OpenDetectRL/examples/results/
+OpenDetectRL/examples/results_smoke/
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.safetensors
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.log
+*.out
+
+# 本地凭据与编辑器临时文件
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store

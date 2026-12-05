@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -33,8 +34,8 @@ class GLTRDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel`.
-        model_name: HuggingFace name of the base model (official default
-            ``gpt2``).
+        model_name: HuggingFace name of the base model (default
+            ``Qwen/Qwen3-4B``; official ``gpt2``).
         topk: Number of top predictions considered "expected" (official
             default 40).
         threshold: Decision threshold; score > threshold => AI (default 0.5).
@@ -46,7 +47,7 @@ class GLTRDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         topk: int = 40,
         threshold: float = 0.5,
         device: Optional[str] = None,

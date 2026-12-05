@@ -33,6 +33,7 @@ import torch
 import torch.nn.functional as F
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -43,7 +44,7 @@ class GPTWhoDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel` (scoring model).
-        model_name: HuggingFace name (official default ``gpt2-xl``).
+        model_name: HuggingFace name (default ``Qwen/Qwen3-4B``; official ``gpt2-xl``).
         threshold: Decision threshold on the negated UID variance
             (higher = more likely AI).
         device: Device for the model.
@@ -54,7 +55,7 @@ class GPTWhoDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2-xl",
+        model_name: str = DEFAULT_PROXY_MODEL,
         threshold: float = 0.5,
         device: Optional[str] = None,
         **kwargs,

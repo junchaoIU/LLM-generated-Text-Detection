@@ -6,7 +6,8 @@
 
 <p align="center">
   <img src="https://awesome.re/badge.svg" alt="Awesome">
-  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License-MIT">
+  <img src="https://img.shields.io/badge/Paper%20list-MIT-green.svg" alt="文献列表原有 MIT 声明">
+  <a href="OpenDetectRL/LICENSE"><img src="https://img.shields.io/badge/OpenDetectRL-Apache--2.0-blue.svg" alt="OpenDetectRL Apache-2.0"></a>
   <img src="https://img.shields.io/badge/PRs-Welcome-red" alt="PRs-Welcome">
   <img src="https://img.shields.io/github/last-commit/junchaoIU/LLM-generated-Text-Detection/main?logo=github&color=blue" alt="last-commit">
 </p>
@@ -26,6 +27,12 @@ The powerful ability of large language models (LLMs) to understand, follow, and 
 
 ¹ University of Macau, ² Peking University
 
+## OpenDetectRL 工具包
+
+本仓库的 Python 工具包位于 [OpenDetectRL/](OpenDetectRL/README.md)，提供文本检测、攻击、数据构建、训练、校准、评估与报告接口。安装与离线示例见[使用指南](OpenDetectRL/docs/usage.md)，实现进度见[开发路线图](OpenDetectRL/plan.md)。当前为研究开发版本，功能测试通过不等于检测器的 DetectRL-X 效果验收完成。下文保留论文与数据集汇总。
+
+OpenDetectRL 子包采用 [Apache-2.0](OpenDetectRL/LICENSE)，第三方代码、模型和数据遵循各自条款。顶层文献列表保留原有 MIT 声明；它不代表子包许可，新增子包 LICENSE 也不变更仓库其他内容的授权。
+
 ## 📢 News
 * [2026.05] ✨ Our paper is accepted by ACL 2026. We released DetectRL-X, a comprehensive multilingual benchmark for LLM-generated text detection, covering 8 languages, 6 domains, 4 commercial LLMs, and 8 evaluation dimensions. Please refer to arXiv: *[DetectRL-X: Towards Reliable Multilingual and Real-World LLM-Generated Text Detection](https://arxiv.org/abs/2605.15518)* and Github Repo *[DetectRL-X](https://github.com/AIDC-AI/Marco-LLM/tree/main/DetectRL-X)* for details.
 * [2025.12] ✨ Our paper is published in TACL. We released RepreGuard, an efficient statistics-based detection method that leverages hidden representation patterns of LLMs to distinguish between LLM-generated and human-written texts. Please refer to arXiv: *[RepreGuard: Detecting LLM-Generated Text by Revealing Hidden Representation Patterns](https://arxiv.org/abs/2508.13152)* and Github Repo *[RepreGuard](https://github.com/NLP2CT/RepreGuard)* for details.
@@ -37,6 +44,7 @@ The powerful ability of large language models (LLMs) to understand, follow, and 
 
 ## 🔍 Table of Contents
 - [Awesome LLM-generated Text Detection](#awesome-llm-generated-text-detection)
+  - [OpenDetectRL 工具包](#opendetectrl-工具包)
   - [📢 News](#-news)
   - [� Table of Contents](#-table-of-contents)
   - [📃 Papers](#-papers)

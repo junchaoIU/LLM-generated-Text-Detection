@@ -20,6 +20,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_AUX_MODELS, DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -34,13 +35,13 @@ class GhostbusterDetector(BaseDetector):
 
     Args:
         models: List of pre-built :class:`HFSourceModel` instances.
-        model_names: List of HuggingFace model names (default: ``gpt2``,
-            ``gpt2-medium``, ``gpt2-large``).
+        model_names: List of HuggingFace model names (default: ``Qwen/Qwen3-4B``,
+            ``Qwen/Qwen3-1.7B``, ``Qwen/Qwen3-0.6B``).
     """
 
     requires_source_model = True
 
-    DEFAULT_MODEL_NAMES = ["gpt2", "gpt2-medium", "gpt2-large"]
+    DEFAULT_MODEL_NAMES = [DEFAULT_PROXY_MODEL, *DEFAULT_AUX_MODELS]
 
     def __init__(
         self,

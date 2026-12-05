@@ -13,11 +13,12 @@ human. We negate it so higher score = more likely AI-generated.
 The official code uses OpenAI API for GEC; this implementation supports both
 HF models and OpenAI API.
 """
-from typing import List, Optional
+from typing import Optional
 
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -28,7 +29,7 @@ class GECScoreDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel` for GEC generation.
-        model_name: HuggingFace name (default ``gpt2``).
+        model_name: HuggingFace name (default ``Qwen/Qwen3-4B``).
         gec_prompt: Prompt template for grammatical error correction.
         threshold: Decision threshold (official default 0.9244).
         use_openai: Whether to use OpenAI API instead of HF model.
@@ -41,7 +42,7 @@ class GECScoreDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         gec_prompt: Optional[str] = None,
         threshold: float = 0.9244,
         use_openai: bool = False,

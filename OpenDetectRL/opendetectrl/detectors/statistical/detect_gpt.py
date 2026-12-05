@@ -16,6 +16,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 from .perturbation import MaskFillPerturber, PerturbConfig, load_mask_model
@@ -27,8 +28,8 @@ class DetectGPTDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel` (base model).
-        model_name: HuggingFace name of the base model (official default
-            ``gpt2-medium``).
+        model_name: HuggingFace name of the base model (default
+            ``Qwen/Qwen3-4B``; official ``gpt2-medium``).
         mask_filling_model_name: T5 model used for mask filling (official
             default ``t5-large``).
         n_perturbations: Number of perturbations per text (official runs use
@@ -51,7 +52,7 @@ class DetectGPTDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2-medium",
+        model_name: str = DEFAULT_PROXY_MODEL,
         mask_filling_model_name: str = "t5-large",
         n_perturbations: int = 10,
         n_perturbation_rounds: int = 1,
@@ -75,6 +76,8 @@ class DetectGPTDetector(BaseDetector):
             model = HFSourceModel(model_name, device=device, cache_dir=cache_dir)
         self.model = model
         self.criterion = criterion
+        if n_perturbations < 1 or n_perturbation_rounds < 1:
+            raise ValueError("扰动次数和轮数必须为正整数")
         self.n_perturbations = n_perturbations
         self.n_perturbation_rounds = n_perturbation_rounds
 
@@ -91,6 +94,7 @@ class DetectGPTDetector(BaseDetector):
             mask_filling_model_name=mask_filling_model_name,
             random_fills=random_fills,
             random_fills_tokens=random_fills_tokens,
+            max_attempts=self.max_attempts,
         )
 
         if perturber is None:
@@ -107,6 +111,7 @@ class DetectGPTDetector(BaseDetector):
                 base_tokenizer=self.model.tokenizer if random_fills_tokens else None,
             )
         self.perturber = perturber
+        self.perturber.config.max_attempts = self.max_attempts
 
     def _get_ll(self, text: str) -> float:
         """Official ``get_ll``: ``-model(**tokenized, labels=labels).loss``."""
@@ -117,13 +122,10 @@ class DetectGPTDetector(BaseDetector):
         n = self.n_perturbations
         # replicate each text n_perturbations times, then perturb all at once
         p_texts = self.perturber.perturb_texts(
-            [x for x in texts for _ in range(n)], ceil_pct=True
+            [x for x in texts for _ in range(n)], ceil_pct=False
         )
         for _ in range(self.n_perturbation_rounds - 1):
-            try:
-                p_texts = self.perturber.perturb_texts(p_texts, ceil_pct=True)
-            except AssertionError:
-                break
+            p_texts = self.perturber.perturb_texts(p_texts, ceil_pct=False)
         assert len(p_texts) == len(texts) * n, (
             f"Expected {len(texts) * n} perturbed samples, got {len(p_texts)}"
         )
@@ -131,11 +133,18 @@ class DetectGPTDetector(BaseDetector):
 
     @torch.inference_mode()
     def score(self, texts) -> np.ndarray:
-        perturbations = self._get_perturbations(list(texts))
-        scores = []
-        for text, p_texts in zip(texts, perturbations):
-            ll = self._get_ll(text)
-            p_lls = [self._get_ll(p) for p in p_texts]
+        original_lls = [self._get_ll(text) for text in texts]
+        valid_indices = [i for i, ll in enumerate(original_lls) if np.isfinite(ll)]
+        scores = np.full(len(texts), np.nan, dtype=float)
+        if not valid_indices:
+            return scores
+        perturbations = self._get_perturbations([texts[i] for i in valid_indices])
+        for idx, p_texts in zip(valid_indices, perturbations):
+            ll = original_lls[idx]
+            p_lls = [self._get_ll(p) if p else float("nan") for p in p_texts]
+            p_lls = [value for value in p_lls if np.isfinite(value)]
+            if not p_lls:
+                continue
             mean_p_ll = float(np.mean(p_lls))
             # Official: std is set to 1 when there is a single perturbation,
             # or when the std is zero.
@@ -146,7 +155,7 @@ class DetectGPTDetector(BaseDetector):
             else:
                 std_p_ll = 1.0
             if self.criterion == "d":
-                scores.append(ll - mean_p_ll)
+                scores[idx] = ll - mean_p_ll
             else:  # "z"
-                scores.append((ll - mean_p_ll) / std_p_ll)
+                scores[idx] = (ll - mean_p_ll) / std_p_ll
         return np.asarray(scores, dtype=float)

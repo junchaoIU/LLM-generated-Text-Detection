@@ -1,0 +1,8 @@
+{"text":"Short note.","label":0,"domain":"academic","generator":"mock","metadata":{"split":"train","source_id":"tr0"}}
+{"text":"Another note.","label":0,"domain":"academic","generator":"mock","metadata":{"split":"train","source_id":"tr1"}}
+{"text":"This longer synthetic example is only a pipeline fixture.","label":1,"domain":"academic","generator":"mock","metadata":{"split":"train","source_id":"tr2"}}
+{"text":"A second longer artificial sentence demonstrates the diagnostic workflow.","label":1,"domain":"academic","generator":"mock","metadata":{"split":"train","source_id":"tr3"}}
+{"text":"Brief entry.","label":0,"domain":"academic","generator":"mock","metadata":{"split":"test","source_id":"te0"}}
+{"text":"Small entry.","label":0,"domain":"academic","generator":"mock","metadata":{"split":"test","source_id":"te1"}}
+{"text":"This held out synthetic sentence tests pipeline output only.","label":1,"domain":"academic","generator":"mock","metadata":{"split":"test","source_id":"te2"}}
+{"text":"Another held out artificial example is not a scientific benchmark.","label":1,"domain":"academic","generator":"mock","metadata":{"split":"test","source_id":"te3"}}

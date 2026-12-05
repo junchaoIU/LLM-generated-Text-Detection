@@ -22,6 +22,12 @@ env/
 *.bin
 *.ckpt
 
+# Example outputs (evaluation reports, logs, sampled data)
+examples/results/
+runs/
+.integration-test-deps/
+
 # OS / misc
 .DS_Store
 *.log
+*.out

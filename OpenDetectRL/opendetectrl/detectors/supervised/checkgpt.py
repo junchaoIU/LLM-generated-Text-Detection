@@ -8,14 +8,15 @@ measures the alignment between the document and the generated answers via
 BERTScore / NLI.  This library provides a practical, dependency-light proxy
 that keeps the same underlying signal: AI-generated text tends to be more
 self-consistent and lower-perplexity under a reference language model than
-human-written text.  The score is the negative mean per-token log-likelihood
-of the text under the reference model, normalized so that higher = more AI.
+human-written text.  The score is the mean per-token log-likelihood
+of the text under the reference model, with higher = more AI.
 """
 from typing import Optional
 
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -25,16 +26,16 @@ class CheckGPTDetector(BaseDetector):
     """CheckGPT-style self-consistency detector.
 
     Uses a reference causal LM to score the text's mean log-likelihood.  The
-    returned score is ``-mean_log_likelihood`` (i.e. higher = more AI-generated),
+    returned score is ``mean_log_likelihood`` (i.e. higher = more AI-generated),
     consistent with the library convention.
 
     Args:
-        model_name: HF causal LM for scoring (default ``gpt2``).
+        model_name: HF causal LM for scoring (default ``Qwen/Qwen3-4B``).
         threshold: Decision threshold on the score.
         device: ``"cuda"``, ``"cpu"``, or ``None`` for auto.
     """
 
-    DEFAULT_MODEL_NAME = "gpt2"
+    DEFAULT_MODEL_NAME = DEFAULT_PROXY_MODEL
 
     def __init__(
         self,
@@ -57,5 +58,6 @@ class CheckGPTDetector(BaseDetector):
         scores = []
         for text in texts:
             ll = model.get_mean_log_likelihood(text)
-            scores.append(-ll)
+            # AI 文本在参考模型下 log-likelihood 更高（与 log_likelihood 一致）
+            scores.append(ll)
         return np.asarray(scores, dtype=float)

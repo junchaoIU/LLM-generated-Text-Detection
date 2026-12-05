@@ -18,9 +18,10 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
-from .stylometric import StylometryFeatureExtractor, _safe_div
+from ..statistical.stylometric import StylometryFeatureExtractor, _safe_div
 
 # ---------------------------------------------------------------------------
 # Readability helpers (standard-library syllable estimation)
@@ -50,7 +51,7 @@ def _compute_readability(text: str) -> Dict[str, float]:
     import re
 
     words = re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z]+)?", text)
-    sentences = len(re.split(r"[.!?]+(?:\s+|$)", text.strip()).strip())
+    sentences = len([s for s in re.split(r"[.!?]+", text) if s.strip()])
     n_words = len(words)
     if n_words == 0:
         return {
@@ -84,7 +85,7 @@ class NotAIDetector(BaseDetector):
 
     Args:
         scoring_model: Pre-built :class:`HFSourceModel` for curvature features.
-        scoring_model_name: HF name of the reference model (default ``gpt2``).
+        scoring_model_name: HF name of the reference model (default ``Qwen/Qwen3-4B``).
         model_path: Optional path to a trained meta-classifier checkpoint.
         threshold: Decision threshold on the score.
         device: ``"cuda"``, ``"cpu"``, or ``None`` for auto.
@@ -115,7 +116,7 @@ class NotAIDetector(BaseDetector):
     def __init__(
         self,
         scoring_model: Optional[HFSourceModel] = None,
-        scoring_model_name: str = "gpt2",
+        scoring_model_name: str = DEFAULT_PROXY_MODEL,
         model_path: Optional[str] = None,
         threshold: float = 0.5,
         device: Optional[str] = None,
@@ -174,9 +175,7 @@ class NotAIDetector(BaseDetector):
         """Return the 17-feature vector for a single text."""
         st = self._extractor.get_features(text)
         rd = _compute_readability(text)
-        words = st["word_count"]
         sentences = max(st["sentence_count"], 1)
-        func_count = st["function_word_ratio"] * words
         # Repetition ratio: fraction of duplicate neighboring tokens.
         import re
 

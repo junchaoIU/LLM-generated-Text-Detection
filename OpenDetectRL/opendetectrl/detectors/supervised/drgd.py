@@ -21,6 +21,7 @@ from typing import Optional, Sequence
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_BATCH_SIZE
 from ...core.registry import register_detector
 
 
@@ -31,6 +32,7 @@ class _IBModule:
     """Information-bottleneck latent module (faithful port of ``IB_Module``)."""
 
     def __init__(self, input_dim, hidden_dim, latent_dim, kl_beta, sample_size):
+        import torch
         import torch.nn as nn
 
         self.nn = nn
@@ -64,7 +66,6 @@ class _IBModule:
         return mu + std * z
 
     def forward(self, x, training=True):
-        import torch
 
         x = self.mlp(x)
         mu, std = self.estimate(x)
@@ -80,7 +81,6 @@ class _IBModule:
 # ---------------------------------------------------------------------------
 def _build_model(pretrained_model: str, device):
     """Build the DRGD content classifier and load it onto ``device``."""
-    import torch
     import torch.nn as nn
     from transformers import BertModel
 
@@ -129,17 +129,16 @@ class DRGDDetector(BaseDetector):
         model_path: Optional[str] = None,
         pretrained_model: str = "bert-base-uncased",
         max_length: int = 512,
-        batch_size: int = 16,
+        batch_size: int = DEFAULT_BATCH_SIZE,
         ai_class_index: int = 0,
         threshold: float = 0.5,
         device: Optional[str] = None,
         **kwargs,
     ):
-        super().__init__(threshold=threshold, device=device, **kwargs)
+        super().__init__(threshold=threshold, device=device, batch_size=batch_size, **kwargs)
         self.model_path = model_path
         self.pretrained_model = pretrained_model
         self.max_length = max_length
-        self.batch_size = batch_size
         self.ai_class_index = ai_class_index
         if model_path is None:
             raise RuntimeError(

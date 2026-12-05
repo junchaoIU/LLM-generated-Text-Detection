@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "task": "evaluate",
+  "output_dir": "runs/pipeline_demo",
+  "seed": 0,
+  "batch_size": 2,
+  "data": {
+    "path": "pipeline_demo_data.jsonl",
+    "format": "jsonl",
+    "languages": ["en"],
+    "full_dataset": true,
+    "n_per_group": null
+  },
+  "detectors": [{"name": "diagnostic_length"}],
+  "attackers": [{"name": "format_noise", "kwargs": {"ratio": 0.1}}],
+  "evaluation": {
+    "target_fprs": [0.01, 0.05],
+    "bootstrap_iterations": 30,
+    "probability_calibration": "logistic",
+    "save_text": false
+  }
+}

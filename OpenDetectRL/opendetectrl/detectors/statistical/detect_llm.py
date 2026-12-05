@@ -1,4 +1,4 @@
-"""DetectLLM: LRR and NPR zero-shot detectors (Luo et al., EMNLP 2023 Findings).
+"""DetectLLM: LRR and NPR zero-shot detectors (Su et al., EMNLP 2023 Findings).
 
 Official code: https://github.com/mbzuai-nlp/DetectLLM
 (``baselines/all_baselines.py``). Equations (6) and (7) of the paper:
@@ -8,7 +8,8 @@ Official code: https://github.com/mbzuai-nlp/DetectLLM
   ``(1/K) * sum_k logrank(x_k^perturbed) / logrank(x)``
 
 Perturbations are generated with the same official T5 mask-filling pipeline
-as DetectGPT (official default mask model for NPR: ``t5-small``).
+as DetectGPT (official main.py default mask model for NPR: ``t5-small``;
+run.sh uses ``t5-3b`` and sweeps the perturbation count).
 Higher = more likely machine-generated.
 """
 from typing import List, Optional
@@ -17,6 +18,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 from .baselines import get_positive_logrank
@@ -29,7 +31,7 @@ class _DetectLLMBaseDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         threshold: float = 0.0,
         device: Optional[str] = None,
         **kwargs,
@@ -48,6 +50,8 @@ class _DetectLLMBaseDetector(BaseDetector):
     def _get_logrank(self, text: str) -> float:
         """Official ``rank.py::get_rank(log=True)``: mean log token rank (positive)."""
         tokenized = self.model.tokenize(text)
+        if tokenized.input_ids.shape[1] < 2:
+            return float("nan")
         logits = self.model.model(**tokenized).logits[:, :-1]
         labels = tokenized.input_ids[:, 1:]
         return get_positive_logrank(logits, labels)
@@ -64,7 +68,9 @@ class LRRDetector(_DetectLLMBaseDetector):
         for text in texts:
             likelihood = self._get_ll(text)
             logrank = self._get_logrank(text)
-            scores.append(-likelihood / logrank)
+            # 不引入 epsilon 改变官方比值；零分母属于不可打分样本。
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scores.append(float(np.divide(-likelihood, logrank)))
         return np.asarray(scores, dtype=float)
 
 
@@ -84,7 +90,7 @@ class NPRDetector(_DetectLLMBaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         mask_filling_model_name: str = "t5-small",
         n_perturbations: int = 5,
         span_length: int = 2,
@@ -101,6 +107,8 @@ class NPRDetector(_DetectLLMBaseDetector):
         **kwargs,
     ):
         super().__init__(model=model, model_name=model_name, threshold=threshold, device=device, **kwargs)
+        if n_perturbations < 1:
+            raise ValueError("n_perturbations 必须为正整数")
         self.n_perturbations = n_perturbations
 
         # random_fills_tokens implies random_fills (skips T5 mask model)
@@ -116,6 +124,7 @@ class NPRDetector(_DetectLLMBaseDetector):
             mask_filling_model_name=mask_filling_model_name,
             random_fills=random_fills,
             random_fills_tokens=random_fills_tokens,
+            max_attempts=self.max_attempts,
         )
 
         if perturber is None:
@@ -132,11 +141,12 @@ class NPRDetector(_DetectLLMBaseDetector):
                 base_tokenizer=self.model.tokenizer if random_fills_tokens else None,
             )
         self.perturber = perturber
+        self.perturber.config.max_attempts = self.max_attempts
 
     def _get_perturbations(self, texts: List[str]) -> List[List[str]]:
         n = self.n_perturbations
         p_texts = self.perturber.perturb_texts(
-            [x for x in texts for _ in range(n)], ceil_pct=True
+            [x for x in texts for _ in range(n)], ceil_pct=False
         )
         assert len(p_texts) == len(texts) * n, (
             f"Expected {len(texts) * n} perturbed samples, got {len(p_texts)}"
@@ -147,10 +157,18 @@ class NPRDetector(_DetectLLMBaseDetector):
     def score(self, texts) -> np.ndarray:
         # Official all_baselines.py::nll_lrr with method="npr":
         # npr = mean(perturbed logrank) / original logrank
-        perturbations = self._get_perturbations(list(texts))
-        scores = []
-        for text, p_texts in zip(texts, perturbations):
-            logrank = self._get_logrank(text)
-            perturbed_logranks = [self._get_logrank(p) for p in p_texts]
-            scores.append(float(np.mean(perturbed_logranks)) / logrank)
+        original_logranks = [self._get_logrank(text) for text in texts]
+        valid_indices = [i for i, rank in enumerate(original_logranks) if np.isfinite(rank)]
+        scores = np.full(len(texts), np.nan, dtype=float)
+        if not valid_indices:
+            return scores
+        perturbations = self._get_perturbations([texts[i] for i in valid_indices])
+        for idx, p_texts in zip(valid_indices, perturbations):
+            logrank = original_logranks[idx]
+            perturbed_logranks = [self._get_logrank(p) if p else float("nan") for p in p_texts]
+            perturbed_logranks = [v for v in perturbed_logranks if np.isfinite(v)]
+            if not perturbed_logranks:
+                continue
+            with np.errstate(divide="ignore", invalid="ignore"):
+                scores[idx] = float(np.divide(np.mean(perturbed_logranks), logrank))
         return np.asarray(scores, dtype=float)

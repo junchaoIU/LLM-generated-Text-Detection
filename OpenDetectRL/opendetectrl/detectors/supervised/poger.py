@@ -10,13 +10,13 @@ include mean/max/min/std of loss across 9 segments.
 POGER is a supervised detector that requires a trained checkpoint. This
 implementation wraps it as an HF classifier variant.
 """
-from typing import List, Optional
+from typing import Optional
 
 import numpy as np
 import torch
 from torch.nn import CrossEntropyLoss
 
-from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 from ..supervised.hf_classifier import _HFClassifierBase
@@ -43,7 +43,7 @@ class POGERDetector(_HFClassifierBase):
     def __init__(
         self,
         detect_model: Optional[HFSourceModel] = None,
-        detect_model_name: str = "gpt2",
+        detect_model_name: str = DEFAULT_PROXY_MODEL,
         n_feat: int = 7,
         k: int = 10,
         sample_clip: int = 2000,

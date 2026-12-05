@@ -10,12 +10,13 @@ For the zero-shot variant, we use the variance of log-probability distributions
 across tokens as the detection signal. The full classifier requires the
 trained SeqXGPT checkpoint.
 """
-from typing import List, Optional
+from typing import Optional
 
 import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -30,7 +31,7 @@ class SeqXGPTDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel`.
-        model_name: HuggingFace name (default ``gpt2``).
+        model_name: HuggingFace name (default ``Qwen/Qwen3-4B``).
         model_path: Path to the trained SeqXGPT classifier checkpoint.
     """
 
@@ -39,7 +40,7 @@ class SeqXGPTDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         model_path: Optional[str] = None,
         max_length: int = 512,
         threshold: float = 0.5,

@@ -13,6 +13,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -89,14 +90,13 @@ def get_sampling_discrepancy_analytic(logits_ref, logits_score, labels):
 class FastDetectGPTDetector(BaseDetector):
     """Fast-DetectGPT: conditional probability curvature discrepancy.
 
-    The default configuration (``discrepancy_analytic=True`` with the sampling
-    model identical to the scoring model) corresponds to Fast-DetectGPT as
-    evaluated in the paper.
+    核心 discrepancy 函数与官方一致。默认使用同一个 Qwen3 代理模型；
+    官方实验也支持不同的 sampling / scoring 模型组合。
 
     Args:
         scoring_model: Pre-built :class:`HFSourceModel` used for scoring.
         scoring_model_name: HuggingFace name of the scoring model (default
-            ``gpt2``, i.e. assume the source model is GPT-2).
+            ``Qwen/Qwen3-4B``, used as proxy for the unknown source model).
         sampling_model: Optional pre-built reference (sampling) model.
         sampling_model_name: Optional HuggingFace name of the sampling model;
             defaults to the scoring model.
@@ -109,7 +109,7 @@ class FastDetectGPTDetector(BaseDetector):
     def __init__(
         self,
         scoring_model: Optional[HFSourceModel] = None,
-        scoring_model_name: str = "gpt2",
+        scoring_model_name: str = DEFAULT_PROXY_MODEL,
         sampling_model: Optional[HFSourceModel] = None,
         sampling_model_name: Optional[str] = None,
         discrepancy_analytic: bool = True,
@@ -126,8 +126,11 @@ class FastDetectGPTDetector(BaseDetector):
         self.scoring_model = scoring_model
         self.scoring_model_name = scoring_model_name
 
-        if sampling_model is None and sampling_model_name is not None:
-            sampling_model = HFSourceModel(sampling_model_name, device=device)
+        if sampling_model is None:
+            if sampling_model_name is None or sampling_model_name == scoring_model_name:
+                sampling_model = scoring_model
+            else:
+                sampling_model = HFSourceModel(sampling_model_name, device=device)
         self.sampling_model = sampling_model
         self.sampling_model_name = sampling_model_name
 
@@ -144,7 +147,7 @@ class FastDetectGPTDetector(BaseDetector):
             return True
         if self.sampling_model is self.scoring_model:
             return True
-        return self.sampling_model_name == self.scoring_model_name
+        return False  # 显式注入的两个不同模型不能仅凭名字判为相同
 
     @torch.inference_mode()
     def score(self, texts) -> np.ndarray:
@@ -152,6 +155,9 @@ class FastDetectGPTDetector(BaseDetector):
         for text in texts:
             # Original text scoring, following official experiment() body.
             tokenized = self.scoring_model.tokenize(text)
+            if tokenized.input_ids.shape[1] < 2:
+                scores.append(float("nan"))
+                continue
             labels = tokenized.input_ids[:, 1:]
             logits_score = self.scoring_model.model(**tokenized).logits[:, :-1]
             if self._same_model():

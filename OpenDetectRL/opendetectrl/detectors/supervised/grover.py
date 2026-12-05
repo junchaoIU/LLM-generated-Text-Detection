@@ -10,12 +10,8 @@ community port) or using a fine-tuned RoBERTa classifier as a substitute.
 
 The official model checkpoint is ``grover-base`` / ``grover-mega``.
 """
-from typing import List, Optional
 
-import numpy as np
-import torch
 
-from ...core.base import BaseDetector
 from ...core.registry import register_detector
 from .hf_classifier import _HFClassifierBase
 

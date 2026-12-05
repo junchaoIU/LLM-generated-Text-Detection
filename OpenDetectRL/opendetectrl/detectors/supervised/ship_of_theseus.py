@@ -15,6 +15,7 @@ from typing import List, Optional
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL, MODEL_CACHE_DIR
 from ...core.registry import register_detector
 
 
@@ -44,14 +45,14 @@ class ShipOfTheseusDetector(BaseDetector):
     the original / rewritten lengths.  Higher score = more likely AI-generated.
 
     Args:
-        model_name: HF causal LM used for paraphrasing (default ``gpt2``).
+        model_name: HF causal LM used for paraphrasing (default ``Qwen/Qwen3-4B``).
         max_new_tokens: Max tokens to generate for the paraphrase.
         max_length: Truncation length for the prompt.
         threshold: Decision threshold on the score.
         device: ``"cuda"``, ``"cpu"``, or ``None`` for auto.
     """
 
-    DEFAULT_MODEL_NAME = "gpt2"
+    DEFAULT_MODEL_NAME = DEFAULT_PROXY_MODEL
 
     def __init__(
         self,
@@ -81,10 +82,10 @@ class ShipOfTheseusDetector(BaseDetector):
             if self.device is None:
                 self.device = "cuda" if torch.cuda.is_available() else "cpu"
             self.device = torch.device(self.device)
-            tokenizer = transformers.AutoTokenizer.from_pretrained(self.model_name)
+            tokenizer = transformers.AutoTokenizer.from_pretrained(self.model_name, cache_dir=MODEL_CACHE_DIR)
             if tokenizer.pad_token is None:
                 tokenizer.pad_token = tokenizer.eos_token
-            model = transformers.AutoModelForCausalLM.from_pretrained(self.model_name).to(
+            model = transformers.AutoModelForCausalLM.from_pretrained(self.model_name, cache_dir=MODEL_CACHE_DIR).to(
                 self.device
             )
             model.eval()

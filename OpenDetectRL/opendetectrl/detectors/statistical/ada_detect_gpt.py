@@ -13,11 +13,8 @@ under perturbation), with adaptive threshold selection.
 from typing import List, Optional
 
 import numpy as np
-import torch
 
-from ...core.base import BaseDetector
 from ...core.registry import register_detector
-from ...core.source_model import HFSourceModel
 from .detect_gpt import DetectGPTDetector
 
 

@@ -29,6 +29,7 @@ import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_BATCH_SIZE
 from ...core.registry import register_detector
 
 
@@ -82,12 +83,12 @@ class OODDetectionDetector(BaseDetector):
         temperature: float = 1.0,
         cov_reg: float = 1e-3,
         max_length: int = 512,
-        batch_size: int = 32,
+        batch_size: int = DEFAULT_BATCH_SIZE,
         threshold: float = 0.5,
         device: Optional[str] = None,
         **kwargs,
     ):
-        super().__init__(threshold=threshold, device=device, **kwargs)
+        super().__init__(threshold=threshold, device=device, batch_size=batch_size, **kwargs)
         import transformers
 
         if method not in ("euclidean", "mahalanobis"):
@@ -104,7 +105,6 @@ class OODDetectionDetector(BaseDetector):
         self.temperature = float(temperature)
         self.cov_reg = float(cov_reg)
         self.max_length = max_length
-        self.batch_size = batch_size
 
         self.tokenizer = transformers.AutoTokenizer.from_pretrained(model_name)
         self.model = transformers.AutoModel.from_pretrained(

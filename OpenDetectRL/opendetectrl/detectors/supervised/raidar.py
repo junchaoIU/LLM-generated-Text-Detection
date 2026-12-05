@@ -16,6 +16,7 @@ from typing import List, Optional
 import numpy as np
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL, MODEL_CACHE_DIR
 from ...core.registry import register_detector
 
 
@@ -48,7 +49,7 @@ class RaidarDetector(BaseDetector):
     Supports HuggingFace causal LMs (default GPT-2) or OpenAI API.
     """
 
-    DEFAULT_MODEL_NAME = "gpt2"
+    DEFAULT_MODEL_NAME = DEFAULT_PROXY_MODEL
 
     def __init__(
         self,
@@ -84,12 +85,12 @@ class RaidarDetector(BaseDetector):
                 device = "cuda" if torch.cuda.is_available() else "cpu"
             self.device = torch.device(device)
             self.tokenizer = transformers.AutoTokenizer.from_pretrained(
-                self.model_name
+                self.model_name, cache_dir=MODEL_CACHE_DIR
             )
             if self.tokenizer.pad_token is None:
                 self.tokenizer.pad_token = self.tokenizer.eos_token
             self.model = transformers.AutoModelForCausalLM.from_pretrained(
-                self.model_name
+                self.model_name, cache_dir=MODEL_CACHE_DIR
             ).to(self.device)
             self.model.eval()
             self._torch = torch

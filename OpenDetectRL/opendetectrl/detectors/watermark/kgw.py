@@ -14,12 +14,13 @@ time, plus access to the model's tokenizer (and logits for SynthID-Text).
 """
 import collections
 from math import sqrt
-from typing import List, Optional
+from typing import Optional
 
 import numpy as np
 import torch
 
 from ...core.base import BaseDetector
+from ...core.config import DEFAULT_PROXY_MODEL
 from ...core.registry import register_detector
 from ...core.source_model import HFSourceModel
 
@@ -88,7 +89,7 @@ class KGWWatermarkDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel` (needed for tokenizer).
-        model_name: HuggingFace name (default ``gpt2``).
+        model_name: HuggingFace name (default ``Qwen/Qwen3-4B``).
         gamma: Green-list fraction (official default 0.5).
         delta: Watermark strength (official default 2.0; not used for detection).
         hash_key: Secret key for seeding RNG (official 15485863).
@@ -102,7 +103,7 @@ class KGWWatermarkDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         gamma: float = 0.5,
         delta: float = 2.0,
         hash_key: int = DEFAULT_HASH_KEY,
@@ -157,7 +158,6 @@ class KGWWatermarkDetector(BaseDetector):
         if self.ignore_repeated_bigrams:
             from nltk.util import ngrams
 
-            bigram_table = {}
             token_bigram_generator = ngrams(input_ids.cpu().tolist(), 2)
             freq = collections.Counter(token_bigram_generator)
             num_tokens_scored = len(freq.keys())
@@ -217,7 +217,7 @@ class UnigramWatermarkDetector(BaseDetector):
 
     Args:
         model: Pre-built :class:`HFSourceModel` (needed for tokenizer).
-        model_name: HuggingFace name (default ``gpt2``).
+        model_name: HuggingFace name (default ``Qwen/Qwen3-4B``).
         gamma: Green-list fraction (official default 0.5).
         hash_key: Secret key for the fixed partition.
         z_threshold: Decision threshold (official default 4.0).
@@ -228,7 +228,7 @@ class UnigramWatermarkDetector(BaseDetector):
     def __init__(
         self,
         model: Optional[HFSourceModel] = None,
-        model_name: str = "gpt2",
+        model_name: str = DEFAULT_PROXY_MODEL,
         gamma: float = 0.5,
         hash_key: int = DEFAULT_HASH_KEY,
         z_threshold: float = 4.0,

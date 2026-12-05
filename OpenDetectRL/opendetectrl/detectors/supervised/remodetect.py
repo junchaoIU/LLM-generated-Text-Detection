@@ -10,12 +10,9 @@ the detection. The backbone is a pre-trained encoder (RoBERTa).
 This implementation provides the base classifier interface. Full retrieval
 augmentation requires a pre-built retrieval index.
 """
-from typing import List, Optional
 
 import numpy as np
-import torch
 
-from ...core.base import BaseDetector
 from ...core.registry import register_detector
 from .hf_classifier import _HFClassifierBase
 
