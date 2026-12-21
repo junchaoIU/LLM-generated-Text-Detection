@@ -87,6 +87,7 @@ Please refer to our article/paper for more details.
 | [M4GT-Bench](https://arxiv.org/abs/2402.11175) | ACL 2024 | 2024-02 | test | - | - (4 domains, multi-lingual) |
 | [MultiSocial](https://arxiv.org/abs/2406.12549) | ACL 2025 | 2025-07 | test | 58k | 414k (22 langs, 5 platforms, 7 LLMs) |
 | [Detecting the Machine](https://arxiv.org/abs/2603.17522) | arXiv | 2026-03 | test | 23k | 15k (HC3 + ELI5, multiple LLMs) |
+| [AI Detector Disagreement](https://doi.org/10.5281/zenodo.25491704) | Zenodo | 2026-12 | test | - | 330 (humanized by 10 tools; scores from 7 commercial detectors) |
 
 #### Potential Datasets
 | Tasks                              | Datasets                                                                    |
